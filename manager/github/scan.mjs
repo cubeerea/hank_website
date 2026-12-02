@@ -164,6 +164,8 @@ export function diffRepos({ repos, curation, site, now }) {
 
   const newCandidates = [];
   const pending = [];
+  const snoozed = [];
+  const approved = [];
   const updates = [];
   const includedMissingTile = [];
   let ignoredCount = 0;
@@ -180,7 +182,13 @@ export function diffRepos({ repos, curation, site, now }) {
       newCandidates.push({ ...repo, decision: null });
       addedDecisions[repo.name] = { status: 'pending', offeredAt: today };
     } else if (d.status === 'pending') {
-      pending.push({ ...repo, decision: structuredClone(d) });
+      // A "hold" reply sets holdUntil; the repo stays out of the email until that date.
+      const entry = { ...repo, decision: structuredClone(d) };
+      if (d.holdUntil && d.holdUntil > today) snoozed.push(entry);
+      else pending.push(entry);
+    } else if (d.status === 'approved') {
+      // Approved by email, tile is being built or waits for "ship". Not a candidate, not on the site yet.
+      approved.push({ repo: repo.name, projectId: d.projectId ?? null, pr: d.pr ?? null });
     } else if (d.status === 'ignored') {
       ignoredCount++;
     } else if (d.status === 'included') {
@@ -205,6 +213,8 @@ export function diffRepos({ repos, curation, site, now }) {
   return {
     newCandidates,
     pending,
+    snoozed,
+    approved,
     updates,
     includedMissingTile,
     tilesMissingRepo,
@@ -259,7 +269,9 @@ export function summarize(result, total) {
   return [
     `public repos scanned: ${total}`,
     `new candidates: ${result.newCandidates.length}`,
-    `pending (undecided): ${result.pending.length}`,
+    `pending (undecided, due): ${result.pending.length}`,
+    `snoozed (held): ${result.snoozed.length}`,
+    `approved (awaiting ship): ${result.approved.length}`,
     `ignored (hidden): ${result.ignoredCount}`,
     `included updates: ${result.updates.length} (activity ${activity}, traction ${traction})`,
     `included missing tile: ${result.includedMissingTile.length}`,
@@ -294,6 +306,8 @@ async function main(argv) {
       publicRepos: repos.length,
       newCandidates: newCandidates.length,
       pending: result.pending.length,
+      snoozed: result.snoozed.length,
+      approved: result.approved.length,
       ignored: result.ignoredCount,
       updates: result.updates.length,
       includedMissingTile: result.includedMissingTile.length,
@@ -301,6 +315,8 @@ async function main(argv) {
     },
     newCandidates,
     pending: result.pending,
+    snoozed: result.snoozed,
+    approved: result.approved,
     updates,
     includedMissingTile: result.includedMissingTile,
     tilesMissingRepo: result.tilesMissingRepo,
