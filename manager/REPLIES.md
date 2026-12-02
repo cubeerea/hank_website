@@ -59,7 +59,7 @@ Shell rule: each command may start in a fresh shell, so exported variables may n
    `node manager/email/decide.mjs digest --reply "$WORK/reply-<messageId>.txt" --items "$WORK/items-<threadId>.json" --curation "$WORK/state/curation.json" --today <TODAY> --write`
    It prints `applied`, `skipped`, `unknown` and `conflicts`. If it exits non-zero, record `decide-digest` and go to step 30.
 10. Send the `ack` email (from `manager/email-template.md`) as a reply in that thread. List `conflicts` as "I got two different answers for <repo>; reply again with one". Add the reply's id to `handledMessageIds` and the ack's id to `sentMessageIds`.
-11. If none of the thread's items is still `pending` in `curation.json`, set the thread's `open: false`.
+11. If none of the thread's items is still `pending` without a `holdUntil` in `curation.json`, set the thread's `open: false`. Held repos come back in a later weekly email with new numbers, so the old thread does not need to stay open for them.
 12. Commit and push the state repo now (step 28), so decisions are saved even if a build fails later. Then recompute `TO_BUILD` from `curation.json`.
 
 **4. Build tiles (when `TO_BUILD` is not empty)**
@@ -73,7 +73,7 @@ Shell rule: each command may start in a fresh shell, so exported variables may n
     - Metadata: `gh repo view cubeerea/<repo> --json name,description,homepageUrl,repositoryTopics,primaryLanguage,languages`
     - Top-level layout: `gh api repos/cubeerea/<repo>/contents --jq '.[].name'`
     - The stored `summary` in `curation.json`, if any.
-16. Draft one tile per repo and append it to the end of `content/site.json` `projects`. Use the **Tile template** and **Copy rules for tile desc** in `manager/ROUTINE.md` step 13 exactly. `id` is the `projectId` from `curation.json`. Choose `tag` from tags already used in `projects` (default `Personal Project`). Use the homepage as `href` with `cue: "Live"` only if `homepageUrl` is set; otherwise the GitHub URL with `cue: "GitHub"`. If the `id` already exists in `projects`, do not add a second one; note it under Needs attention.
+16. Draft one tile per repo and append it to the end of `content/site.json` `projects`. Use the **Tile template** and **Copy rules for tile desc** in `manager/ROUTINE.md` step 13 exactly. `id` is the `projectId` from `curation.json`. Choose `tag` from tags already used in `projects` (default `Personal Project`), and `group`: `research` for research repos (papers, experiments, results tables), otherwise `engineering`. Use the homepage as `href` with `cue: "Live"` only if `homepageUrl` is set; otherwise the GitHub URL with `cue: "GitHub"`. If the `id` already exists in `projects`, do not add a second one; note it under Needs attention.
 17. Scope gate: `git diff --name-only` plus `git ls-files --others --exclude-standard` must list only `content/site.json` and `index.html`. Revert anything else.
 18. Validation gates, each with two fix attempts (shorten or simplify the tile that caused it, then re-run):
     - Gate A: `node scripts/render-content.mjs` then `node scripts/render-content.mjs --check`.

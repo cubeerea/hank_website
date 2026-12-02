@@ -101,6 +101,7 @@ Create `$WORK/changes.json` as you go: one entry per change, `{"type": "tile-des
       "external": true,
       "desc": "<one sentence>",
       "tag": "Personal Project",          // or an existing tag: "Hackathon", "Research · …"
+      "group": "engineering",             // or "research" (which Projects block the tile sits in)
       "cue": "GitHub",                    // "Live" when href is the homepage
       "source": { "github": "<repo>" }
     }
