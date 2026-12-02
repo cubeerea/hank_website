@@ -19,7 +19,7 @@ Shell rule: each command may start in a fresh shell, so exported variables may n
 - Never merge a PR. Never run `gh pr merge`. Never push to `main` of `cubeerea/hank_website`. Never force-push. The only branch you push to in the site repo is `manager/weekly-<date>`.
 - The state repo `cubeerea/portfolio-manager-state` is private with no deploys; you may commit and push to its `main`.
 - In the site repo, edit only `content/site.json` and `index.html` (the latter only via the render script). Never edit `facts.json`, `resume/`, `resume.html`, `src/resume-variants.ts`, `public/`, `scripts/`, `manager/`, `package.json`, `PRODUCT.md` or `DESIGN.md`.
-- Never add a repo to the site on your own. New repos are only offered as candidates.
+- Never add a repo to the site on your own. New repos are only offered as picks in the email. Repos with status `approved` are built by the reply routine (`manager/REPLIES.md`), not here: never draft tiles for them.
 - Never change an existing decision in `curation.json` (`status`, `projectId`, `reason`, `decidedAt` of any repo).
 - Never access linkedin.com. Only read the PDF you are given.
 - Never invent facts. Every claim in drafted copy must come from the repo README, repo metadata, or the LinkedIn PDF.
@@ -62,7 +62,7 @@ Shell rule: each command may start in a fresh shell, so exported variables may n
     node "$WORK/guard.mjs" "$WORK/curation.before.json" "$WORK/state/curation.json"
     ```
     If it fails, run `cp "$WORK/curation.before.json" "$WORK/state/curation.json"`, record `scan-guard` as the failing step, and go to step 20.
-11. Read `$WORK/scan.json` (top-level keys, as written by `scan.mjs --out`). Use these keys: `newCandidates` (offered, not on site), `pending` (offered in earlier weeks, still undecided), `updates` (included repos whose README or metadata changed), `includedMissingTile` (included in curation but no tile on the site), `tilesMissingRepo` (tiles whose `source.github` repo is gone or private), and README excerpts. If a key is missing, treat it as an empty list and write `scan did not report <key>` into the PR body.
+11. Read `$WORK/scan.json` (top-level keys, as written by `scan.mjs --out`). Use these keys: `newCandidates` (offered, not on site), `pending` (offered in earlier weeks, still undecided and not snoozed), `snoozed` (held by a "hold" reply until `decision.holdUntil`; do not list), `approved` (waiting on the reply routine; do not list), `updates` (included repos whose README or metadata changed), `includedMissingTile` (included in curation but no tile on the site), `tilesMissingRepo` (tiles whose `source.github` repo is gone or private), and README excerpts. If a key is missing, treat it as an empty list and write `scan did not report <key>` into the PR body.
 
 **4. LinkedIn (optional)**
 
@@ -78,7 +78,8 @@ Shell rule: each command may start in a fresh shell, so exported variables may n
 Create `$WORK/changes.json` as you go: one entry per change, `{"type": "tile-desc" | "tile-new" | "role", "target": "<id or repo>", "summary": "<one line>", "source": "<where the fact came from>"}`. These feed the PR body and the email.
 
 13. Drafting rules:
-    - **Candidates** (`newCandidates`, `pending`): write a one-line summary for each (22 words or fewer, facts from the README or `description` only). Use these in the PR body and email; never draft them as tiles.
+    - **Picks** (`newCandidates`, `pending`): each needs a one-line summary (22 words or fewer, facts from the README or `description` only). If `$WORK/state/curation.json` already has `repos.<repo>.summary`, reuse it. Otherwise write one (for older pending repos, read the README with `gh api repos/cubeerea/<repo>/readme --jq .content | base64 -d`) and store it as `repos.<repo>.summary`. Adding `summary` is the only change you may make to a curation entry. Use these in the PR body and email; never draft them as tiles.
+    - Build `$WORK/picks.json`: every repo in `newCandidates`, then every repo in `pending` ordered by `decision.offeredAt` (oldest first), numbered from 1: `[{"n": 1, "repo": "<name>", "summary": "<one line>", "offeredAt": "YYYY-MM-DD"}]`. If `OPEN_PR` is not empty and you omitted `--write-curation`, the new repos are not in `curation.json` yet: still list them (this is the held email), and the reply routine will treat a decision on them as "not in curation" and ask again next week.
     - **Updates** (`updates`): an update fires on repo activity (`flags: activity`) or star growth (`flags: traction`). Neither is a reason to change copy. Change `desc` only if the README or repo `description` says something different in substance from the current desc. Otherwise make no change. Edit only the tile `desc` in `content/site.json`. Keep `title`, `href`, `tag`, `cue` and `id` unchanged. If the repo homepage changed, do not touch `href`; add `homepage changed: <url>` to the PR body Notes.
     - **Included but missing a tile** (`includedMissingTile`): add a tile to the end of `projects` (existing order is display order, so do not reorder). Use the template below.
     - **`tilesMissingRepo`**: do not edit. Report in the PR body under Needs attention.
@@ -118,9 +119,9 @@ Create `$WORK/changes.json` as you go: one entry per change, `{"type": "tile-des
 **7. Decide the outcome**
 
 16. Outcome, using the first rule that matches:
-    - **quiet**: no content change, no `newCandidates`, no LinkedIn PDF processed. Older `pending` candidates do not count; they were already shown. Go to step 18 (state commit only). No PR, no email.
-    - **held**: content changes exist but `OPEN_PR` is not empty (new candidates, if any, are still listed in the held email). Run `git checkout -- .` (discard the drafts, they will be regenerated next week). Keep `newCandidates` and the change list in `runs/<date>.json`. Go to step 18, then step 19 with the held email.
-    - **candidates-only**: `newCandidates` exist, but no content change. GitHub cannot open a PR with no diff, so do not open one. Go to step 18, then step 19 with the candidates-only email.
+    - **quiet**: no content change, no LinkedIn PDF processed, and `picks.json` is empty. Go to step 18 (state commit only). No PR, no email.
+    - **held**: content changes exist but `OPEN_PR` is not empty. Run `git checkout -- .` (discard the drafts, they will be regenerated next week). Keep the change list in `runs/<date>.json`. Go to step 18, then step 19 with the held email (with the picks block if `picks.json` is not empty).
+    - **picks**: no content change, but `picks.json` is not empty (new repos, older undecided ones, or both). GitHub cannot open a PR with no diff, so do not open one. Go to step 18, then step 19 with the picks email.
     - **pr**: content changes exist. Continue to step 17.
 
 **8. Branch, commit and PR (outcome = pr only)**
@@ -145,12 +146,15 @@ Create `$WORK/changes.json` as you go: one entry per change, `{"type": "tile-des
 **9. State commit (every outcome)**
 
 18. In `$WORK/state`:
-    - Write `runs/$TODAY.json` with: `date`, `outcome`, `pr` (URL or null), `preview` (URL or null), `gates` (A/B/C pass or fail), `changes` (from `changes.json`), `candidates` (new, with one-line summary), `pending` (count), `linkedin` (file or `none`), `failedStep` (or null), and `scan` (the raw `scan.json`).
+    - Write `runs/$TODAY.json` with: `date`, `outcome`, `pr` (URL or null), `preview` (URL or null), `gates` (A/B/C pass or fail), `changes` (from `changes.json`), `picks` (the contents of `picks.json`), `snoozed` (count), `approved` (count), `linkedin` (file or `none`), `failedStep` (or null), and `scan` (the raw `scan.json`).
     - `git add -A && git commit -m "Weekly run <TODAY>: <outcome>"` with the Co-Authored-By trailer as above, then `git push origin main`. The state repo is the one place you push to `main`, because it has no deploys. If the push is rejected, run `git pull --rebase` once and push again. Never force.
 
-**10. Email (outcome = pr, held, or candidates-only)**
+**10. Email (outcome = pr, held, or picks)**
 
-19. Look up the connected Gmail account's own address. Fill the email from `manager/email-template.md` for the outcome, and send it to that address. Subject and body only; no attachments. Send once. If sending fails, record `email-failed` in `runs/$TODAY.json`, then commit and push again (step 18) and stop.
+19. Look up the connected Gmail account's own address. Fill the email from `manager/email-template.md` for the outcome, with the **Your picks** block built from `picks.json` (same numbers, same order), and send it to that address. Subject and body only; no attachments. Send once. If sending fails, record `email-failed` in `runs/$TODAY.json`, then commit and push again (step 18) and stop.
+    - If `picks.json` is not empty, record the thread so the reply routine can read your answer. In `$WORK/state/threads.json` (create it as `{"threads":[]}` if missing), append:
+      `{"kind": "picks", "threadId": "<threadId from the send result>", "sentMessageIds": ["<id from the send result>"], "sentAt": "<TODAY>", "expiresAt": "<TODAY + 35 days>", "items": [{"n": 1, "repo": "<name>"}, ...], "handledMessageIds": [], "open": true}`.
+      Then commit (`Weekly run <TODAY>: thread recorded`, with the Co-Authored-By trailer) and push the state repo as in step 18.
 
 **11. Failure path (reached from any step that says "go to step 20")**
 
@@ -158,21 +162,21 @@ Create `$WORK/changes.json` as you go: one entry per change, `{"type": "tile-des
 
 **12. Finish**
 
-21. Print one line: `outcome=<outcome> pr=<url or none> candidates=<n> preview=<url or none>`. Stop.
+21. Print one line: `outcome=<outcome> pr=<url or none> picks=<n> preview=<url or none>`. Stop.
 
 ---
 
 ## Scenarios (dry-run of these instructions)
 
-**(a) Quiet week.** Scan returns no `newCandidates`, no `updates` needing copy, no `includedMissingTile`. Older `pending` items may exist and do not matter. No PDF in inbox.
+**(a) Quiet week.** Scan returns no `newCandidates`, no `pending` (everything decided or snoozed), no `updates` needing copy, no `includedMissingTile`. No PDF in inbox.
 - Site repo: no file changes. No branch, no PR, no email.
 - State repo: `curation.json` (updated `snapshot` and `lastScanAt`, from the scan), `runs/<date>.json` (outcome `quiet`), committed to `main`.
 
 **(b) Two new repos and one included README change.** Scan returns `newCandidates` = 2 repos, `updates` = 1 included repo. No PDF.
 - Site repo: `content/site.json` (only that tile's `desc`, and `href` if the homepage changed), `index.html` (re-rendered). Gates A, B and C run. The two new repos are not added as tiles.
-- Branch `manager/weekly-<date>`, commit, push, PR "Portfolio update – week of <date>" with 1 change plus 2 candidates. Preview link read from Vercel.
+- Branch `manager/weekly-<date>`, commit, push, PR "Portfolio update – week of <date>" with 1 change plus 2 candidates in the body. Preview link read from Vercel.
 - State repo: `curation.json` (`offeredAt` for the 2 new repos, `snapshot`), `runs/<date>.json` (outcome `pr`).
-- Email: `pr` template, subject "Portfolio update ready…", lists 1 change and 2 candidates, plus the PR and preview links.
+- Email: `pr` template, subject "Portfolio update ready…", lists 1 change, the PR and preview links, and the 2 new repos as picks 1 and 2 (plus any older undecided repos as 3, 4, …). The thread is recorded in `threads.json`.
 
 **(c) LinkedIn PDF dropped with a new role.** PDF in `linkedin/inbox/`, parse returns 1 role in `site.missingOnSite`. Scan returns nothing.
 - Site repo: `content/site.json` (one new `experience.items` entry, placed first, with the next `work-N` id), `index.html` (re-rendered). Gates A, B and C run.
@@ -180,6 +184,11 @@ Create `$WORK/changes.json` as you go: one entry per change, `{"type": "tile-des
 - State repo: `linkedin/last.json` (overwritten by `--write-last`), `linkedin/processed/<date>.pdf` (moved from inbox), `curation.json`, `runs/<date>.json`.
 - Email: `pr` template, with the résumé-variants line added.
 
-**Edge checked: PR still open from last week.** Content changes exist, `OPEN_PR` not empty. Outcome `held`: drafts are discarded, the report and candidates are kept, and the held email says last week's PR is still waiting. Not a second PR.
+**(d) No repo activity, but undecided repos are waiting.** Scan returns no `newCandidates` and no updates, but `pending` has 2 repos (one older one was snoozed with `holdUntil` in the future, so it is in `snoozed` and not listed).
+- Site repo: no changes, no PR.
+- Email: `picks` template listing the 2 repos as 1 and 2, with `waiting N weeks`.
+- State repo: `runs/<date>.json` (outcome `picks`), `threads.json` gets a `picks` thread with the 2 items. The reply routine handles the answer.
+
+**Edge checked: PR still open from last week.** Content changes exist, `OPEN_PR` not empty. Outcome `held`: drafts are discarded, the report is kept, and the held email says last week's PR is still waiting and lists the picks. Not a second PR.
 
 ---

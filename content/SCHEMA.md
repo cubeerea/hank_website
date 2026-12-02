@@ -64,9 +64,25 @@ Display numbers (`01`, `02`, …) are derived from array order within each proje
 ```jsonc
 {
   "owner": "cubeerea",
-  "repos": { "<repo-name>": { "status": "included|ignored|pending", "projectId": "zet", "reason": "…", "decidedAt": "YYYY-MM-DD", "offeredAt": "YYYY-MM-DD" } },
+  "repos": { "<repo-name>": {
+    "status": "pending|approved|included|ignored",
+    "projectId": "zet", "reason": "…", "decidedAt": "YYYY-MM-DD", "offeredAt": "YYYY-MM-DD",
+    "summary": "one line, written once by the weekly routine",
+    "holdUntil": "YYYY-MM-DD",          // pending only: snoozed by a "hold" reply until this date
+    "approvedAt": "YYYY-MM-DD", "pr": "URL|null"   // approved only: added by email, waiting for "ship"
+  } },
   "snapshot": { "<repo-name>": { "description": "", "homepage": "", "stars": 0, "pushedAt": "ISO", "topics": [], "archived": false, "language": "" } },
   "lastScanAt": "ISO|null"
 }
 ```
-`linkedin/inbox/*.pdf` (optional drop), `linkedin/last.json` (last parsed profile), `runs/<date>.json` (weekly report).
+`threads.json`:
+```jsonc
+{ "threads": [
+  { "kind": "picks|build", "threadId": "…", "sentMessageIds": ["…"], "handledMessageIds": [], "sentAt": "YYYY-MM-DD", "expiresAt": "YYYY-MM-DD", "open": true,
+    "items": [{ "n": 1, "repo": "…" }],                       // picks
+    "repos": ["…"], "pr": "URL", "branch": "manager/add-…" }  // build
+] }
+```
+Status flow: `pending` → (reply `add`) `approved` → (reply `ship`, merged) `included`; `pending` → (reply `reject`, or `drop` at ship review) `ignored`; `hold` keeps `pending` with `holdUntil`.
+
+`linkedin/inbox/*.pdf` (optional drop), `linkedin/last.json` (last parsed profile), `runs/<date>.json` (weekly report), `runs/replies-<date>.json` (reply routine log).

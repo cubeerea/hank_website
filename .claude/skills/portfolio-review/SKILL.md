@@ -45,7 +45,7 @@ Clone the state repo to a temp dir and read `curation.json`:
 STATE=$(mktemp -d)/state && gh repo clone cubeerea/portfolio-manager-state "$STATE" && git -C "$STATE" pull --ff-only
 ```
 
-Read `repos` where `status` is `pending`. Show up to 5, `+N more` after that, as `repo: one-line summary` (use `snapshot.<repo>.description`). Ask: "Reply `include <repo>` or `ignore <repo>`." Handle each reply as in step 5 and record it as in step 7. If there is no PR and no pending candidates, say so and stop.
+Read `repos` where `status` is `pending` and `holdUntil` is missing or not after today (held repos are snoozed; mention their count only). Also mention any `approved` repos: they were added by email and wait for "ship" on their `manager/add-*` PR, so do not draft tiles for them here. Show up to 5, `+N more` after that, as `repo: one-line summary` (use `snapshot.<repo>.description`). Ask: "Reply `include <repo>` or `ignore <repo>`." Handle each reply as in step 5 and record it as in step 7. If there is no PR and no pending candidates, say so and stop.
 
 ### 3. Preflight the local checkout
 

@@ -205,3 +205,26 @@ test('diffRepos is pure: inputs unchanged, same output for same inputs, no clock
   assert.deepEqual(a, b);
   assert.throws(() => diffRepos({ repos: rp, curation: cur, site: s }), TypeError);
 });
+
+test('a held pending repo is snoozed until holdUntil, then due again', () => {
+  const cur = curation();
+  cur.repos['theta-new'] = { status: 'pending', offeredAt: '2026-10-01', holdUntil: '2026-11-20' };
+  const before = run({ curation: clone(cur) });
+  assert.ok(!before.pending.some((p) => p.name === 'theta-new'));
+  assert.ok(before.snoozed.some((p) => p.name === 'theta-new'));
+
+  const on = diffRepos({ repos: repos(), curation: clone(cur), site: site(), now: '2026-11-20T12:00:00Z' });
+  assert.ok(on.pending.some((p) => p.name === 'theta-new'), 'due on the holdUntil date');
+  assert.deepEqual(on.snoozed, []);
+});
+
+test('approved repos are reported separately, not as candidates or missing tiles', () => {
+  const cur = curation();
+  cur.repos['theta-new'] = { status: 'approved', projectId: 'theta-new', approvedAt: '2026-11-08', pr: null };
+  const r = run({ curation: cur });
+  assert.deepEqual(r.approved, [{ repo: 'theta-new', projectId: 'theta-new', pr: null }]);
+  assert.ok(!r.pending.some((p) => p.name === 'theta-new'));
+  assert.ok(!r.newCandidates.some((p) => p.name === 'theta-new'));
+  assert.ok(!r.includedMissingTile.some((p) => p.repo === 'theta-new'));
+  assert.deepEqual(r.nextCuration.repos['theta-new'], cur.repos['theta-new']);
+});
