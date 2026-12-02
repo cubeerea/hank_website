@@ -55,6 +55,7 @@ export function parseDigestReply(text, items) {
   const byRepo = new Map(items.map((it) => [it.repo.toLowerCase(), it]));
   const chosen = new Map(); // repo -> { item, actions:Set }
   const unknown = [];
+  const restActions = []; // "hold everything else": resolved after every named item is known
   let carry = null;
 
   const clauses = body.split(/\n|,|;|(?<![\w-])and(?![\w-])|&/i).map((c) => c.trim()).filter(Boolean);
@@ -69,7 +70,10 @@ export function parseDigestReply(text, items) {
       const re = new RegExp(`(^|[^a-z0-9-])${escapeRe(name)}([^a-z0-9-]|$)`);
       if (re.test(rest)) { refs.push(it); rest = rest.replace(re, ' '); }
     }
-    const all = /\b(all|everything|every one)\b/.test(rest);
+    const restRe = /\b(everything else|everything other|all (?:the )?others?|all (?:the )?rest|the rest|rest of (?:them|it)|others|other ones|remaining|all remaining)\b/;
+    const isRest = restRe.test(rest);
+    if (isRest) rest = rest.replace(restRe, ' ');
+    const all = !isRest && /\b(all|everything|every one)\b/.test(rest);
     for (const m of rest.matchAll(/(?:^|[^a-z0-9])#?(\d{1,3})(?=$|[^a-z0-9])/g)) {
       const it = byN.get(Number(m[1]));
       if (it) refs.push(it); else bad = true;
@@ -81,6 +85,11 @@ export function parseDigestReply(text, items) {
     if (acts.length === 1) action = acts[0];
     else if (acts.length === 0 && refs.length && carry) action = carry;
 
+    if (isRest) {
+      if (acts.length === 1 && refs.length === 0 && !bad) restActions.push(acts[0]);
+      else unknown.push(clause);
+      continue;
+    }
     if (refs.length === 0 && acts.length === 0) continue; // greetings, "thanks", etc.
     if (bad || !action || refs.length === 0 || acts.length > 1) { unknown.push(clause); continue; }
     carry = action;
@@ -88,6 +97,13 @@ export function parseDigestReply(text, items) {
       const e = chosen.get(it.repo) ?? { item: it, actions: new Set() };
       e.actions.add(action);
       chosen.set(it.repo, e);
+    }
+  }
+
+  if (restActions.length > 1) unknown.push(`two answers for "the rest": ${restActions.join(', ')}`);
+  else if (restActions.length === 1) {
+    for (const it of items) {
+      if (!chosen.has(it.repo)) chosen.set(it.repo, { item: it, actions: new Set([restActions[0]]) });
     }
   }
 
