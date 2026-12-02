@@ -66,6 +66,28 @@
       "tag": "Research · GNNs",
       "group": "research",
       "static": true
+    },
+    {
+      "id": "polytone",
+      "title": "Polytone",
+      "href": "https://github.com/cubeerea/polytone",
+      "external": true,
+      "desc": "macOS menu-bar app that rewrites rough notes into messages in your own voice, learned only from text you wrote.",
+      "tag": "Personal Project",
+      "group": "engineering",
+      "cue": "GitHub",
+      "source": { "github": "polytone" }
+    },
+    {
+      "id": "supervisor-middleware",
+      "title": "Supervisor Middleware",
+      "href": "https://github.com/cubeerea/supervisor_middleware",
+      "external": true,
+      "desc": "A local Qwen supervisor halts a streaming Claude executor, testing whether judging the action beats judging partial reasoning.",
+      "tag": "Research · AI Safety",
+      "group": "research",
+      "cue": "GitHub",
+      "source": { "github": "supervisor_middleware" }
     }
   ],
   "writing": [
