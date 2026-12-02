@@ -114,3 +114,18 @@ test('helpers', () => {
   assert.equal(slugify('My_Repo.v2'), 'my-repo-v');
   assert.equal(addDays('2026-12-30', 28), '2027-01-27');
 });
+
+test('"everything else" / "the rest" means the items not named elsewhere in the reply', () => {
+  const r = parseDigestReply('reject lab-notes\nhold everything else', ITEMS);
+  assert.deepEqual(acts(r), ['1:hold', '2:reject', '3:hold']);
+  assert.deepEqual(r.conflicts, []);
+  // order does not matter
+  assert.deepEqual(acts(parseDigestReply('the rest hold, 1 add', ITEMS)), ['1:add', '2:hold', '3:hold']);
+  assert.deepEqual(acts(parseDigestReply('reject others\nadd 2', ITEMS)), ['1:reject', '2:add', '3:reject']);
+});
+
+test('two different actions for "the rest" are reported, not guessed', () => {
+  const r = parseDigestReply('1 add\nhold the rest\nreject everything else', ITEMS);
+  assert.deepEqual(acts(r), ['1:add']);
+  assert.equal(r.unknown.length, 1);
+});
